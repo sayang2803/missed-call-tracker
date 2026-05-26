@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matrack Missed Call Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:ital,wght@0,400;0,500;0,700&family=Google+Sans+Text:ital,wght@0,400;0,500;0,700&family=Google+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --blue:#1a73e8;--blue-dark:#1557b0;--blue-light:#e8f0fe;
+  --red:#d93025;--red-light:#fce8e6;
+  --green:#1e8e3e;--green-light:#e6f4ea;
+  --yellow-light:#fef7e0;--yellow-text:#6b4c00;
+  --g50:#f8f9fa;--g100:#f1f3f4;--g200:#e8eaed;--g300:#dadce0;
+  --g400:#bdc1c6;--g500:#80868b;--g600:#3c4043;--g700:#202124;
+  --g800:#111113;--g900:#080808;
+  --surface:#fff;--radius:8px;--radius-lg:12px;
+  --shadow:0 1px 2px rgba(60,64,67,.3),0 1px 3px 1px rgba(60,64,67,.15);
+  --font:'Google Sans','Product Sans',system-ui,sans-serif;
+  --font-text:'Google Sans Text','Google Sans',system-ui,sans-serif;
+  --font-mono:'Google Sans Mono','Roboto Mono',monospace;
+}
+
+/* ── GLOBAL BASE ── */
+html{font-size:16px}
+body{
+  font-family:var(--font-text);
+  background:var(--g100);
+  color:var(--g800);
+  min-height:100vh;
+  padding:20px 32px 56px;
+  line-height:1.6;
+  font-weight:400;
+  font-size:15px;
+  letter-spacing:.01em;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+}
+/* Force Google Sans on every element — override browser defaults */
+*{font-family:inherit}
+button,input,select,textarea{font-family:var(--font);font-size:inherit}
+.wrap{max-width:100%;margin:0 auto}
+
+/* ── HEADER ── */
+.app-header{display:flex;align-items:center;gap:16px;padding:0 4px 24px}
+.logo{width:44px;height:44px;border-radius:10px;background:var(--blue);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo svg{width:24px;height:24px;fill:#fff}
+.app-title{font-family:var(--font);font-size:22px;font-weight:700;color:#111113;letter-spacing:-.3px;line-height:1.2}
+.app-sub{font-size:13px;color:#3c4043;margin-top:4px;font-family:var(--font-text);font-weight:400;letter-spacing:0}
+
+/* ── CARD ── */
+.card{background:var(--surface);border-radius:var(--radius-lg);box-shadow:var(--shadow);overflow:hidden;margin-bottom:16px}
+.card-hd{padding:16px 22px 14px;border-bottom:1px solid var(--g200);display:flex;align-items:center;gap:10px}
+.card-hd h2{font-family:var(--font);font-size:15px;font-weight:600;color:#111113;letter-spacing:-.1px}
+.card-bd{padding:22px}
+
+/* ── UPLOAD ── */
+.upload-zone{border:2px dashed var(--g300);border-radius:var(--radius);padding:16px 20px;cursor:pointer;transition:border-color .2s,background .2s;position:relative;background:var(--g50);display:flex;align-items:center;gap:14px}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--blue);background:var(--blue-light)}
+.upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-zone .uz-icon{font-size:24px;display:block;flex-shrink:0}
+.upload-zone h3{font-family:var(--font);font-size:14px;font-weight:600;color:#111113;text-align:left;line-height:1.3}
+.upload-zone p{font-size:13px;color:#3c4043;margin-top:3px;text-align:left;font-weight:400;font-family:var(--font-text)}
+.upload-zone.ok{border-color:var(--green);background:var(--green-light)}
+.upload-zone.ok h3{color:var(--green)}
+.parse-status{
+  display:none;margin-top:12px;padding:10px 14px;
+  background:var(--g50);border-left:3px solid var(--blue);border-radius:6px;
+  font-family:var(--font-text);font-size:13px;color:#202124;
+  font-weight:400;line-height:1.6;letter-spacing:0
+}
+
+/* ── FILTERS ── */
+.filters-row{display:grid;grid-template-columns:220px 180px 180px;gap:16px;margin-top:16px;align-items:end}
+@media(max-width:700px){.filters-row{grid-template-columns:1fr 1fr}}
+.f-label{
+  display:block;font-family:var(--font);font-size:12px;font-weight:500;
+  color:#3c4043;text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px
+}
+input[type=date],input[type=time]{
+  width:100%;font-family:var(--font-text);font-size:14px;font-weight:400;
+  padding:10px 13px;border:1.5px solid var(--g300);border-radius:var(--radius);
+  background:var(--surface);color:#111113;outline:none;
+  transition:border-color .15s,box-shadow .15s;letter-spacing:0
+}
+input[type=date]:focus,input[type=time]:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(26,115,232,.15)}
+
+/* ── BUTTONS ── */
+.btn-primary{
+  font-family:var(--font);font-size:14px;font-weight:500;
+  background:var(--blue);color:#fff;border:none;border-radius:var(--radius);
+  padding:11px 28px;cursor:pointer;letter-spacing:.2px;
+  transition:background .15s;margin-top:16px;white-space:nowrap;display:inline-block
+}
+.btn-primary:hover{background:var(--blue-dark)}
+.btn-primary:disabled{background:var(--g400);cursor:not-allowed}
+.btn-sm{
+  font-family:var(--font);font-size:13px;font-weight:500;
+  border:1.5px solid var(--g300);border-radius:6px;padding:6px 16px;
+  cursor:pointer;background:var(--surface);color:var(--g700);
+  transition:background .15s;letter-spacing:.1px
+}
+.btn-sm:hover{background:var(--g100)}
+.btn-sm.ok{background:var(--green-light);color:var(--green);border-color:var(--green)}
+
+/* ── ERROR ── */
+.error-msg{
+  display:none;margin-top:12px;padding:11px 15px;
+  background:var(--red-light);color:#b31412;border-radius:var(--radius);
+  font-size:14px;font-family:var(--font-text);font-weight:400
+}
+
+/* ── PERIOD BANNER ── */
+.period-banner{
+  display:none;background:var(--blue-light);border-radius:var(--radius);
+  padding:11px 18px;font-family:var(--font);font-size:14px;font-weight:500;
+  color:var(--blue-dark);margin-bottom:16px;text-align:center;letter-spacing:.1px
+}
+
+/* ── STATS TILES ── */
+.stats-row{display:none;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+@media(max-width:700px){.stats-row{grid-template-columns:1fr 1fr}}
+.stat{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px}
+.stat .s-lbl{
+  font-family:var(--font);font-size:12px;font-weight:500;
+  color:#3c4043;text-transform:uppercase;letter-spacing:.7px;line-height:1.4
+}
+.stat .s-val{
+  font-family:var(--font);font-size:34px;font-weight:700;
+  margin-top:8px;color:#111113;line-height:1.1
+}
+.stat.blue .s-val{color:var(--blue)}
+.stat.red .s-val{color:var(--red)}
+.stat.green .s-val{color:var(--green)}
+.stat.amber .s-val{color:#b06000}
+
+/* ── ANALYSIS CARD ── */
+.analysis-card{background:var(--surface);border-radius:var(--radius-lg);box-shadow:var(--shadow);overflow:hidden;margin-bottom:16px;display:none}
+.analysis-hd{
+  padding:14px 20px;background:var(--g50);
+  border-bottom:1px solid var(--g200);
+  display:flex;align-items:center;justify-content:space-between;gap:12px
+}
+.analysis-hd span{font-family:var(--font);font-size:15px;font-weight:600;color:#111113}
+.analysis-actions{display:flex;gap:10px;align-items:center}
+.analysis-body{
+  padding:20px 22px;
+  font-family:var(--font-text);font-size:14px;font-weight:400;
+  color:#111113;line-height:1.85;
+  white-space:pre-wrap;word-break:break-word;
+  max-height:380px;overflow-y:auto
+}
+
+/* ── TABLE CARD ── */
+.tbl-card{background:var(--surface);border-radius:var(--radius-lg);box-shadow:var(--shadow);overflow:hidden;margin-bottom:16px;display:none}
+.tbl-hd{
+  padding:14px 20px;background:var(--g50);
+  border-bottom:1px solid var(--g200);
+  display:flex;align-items:center;gap:10px
+}
+.tbl-hd h3{font-family:var(--font);font-size:15px;font-weight:600;color:#111113}
+.badge{
+  display:inline-flex;align-items:center;
+  padding:3px 11px;border-radius:20px;
+  font-family:var(--font);font-size:12px;font-weight:500
+}
+.badge.red{background:var(--red-light);color:#b31412}
+.badge.green{background:var(--green-light);color:var(--green)}
+.badge.blue{background:var(--blue-light);color:var(--blue-dark)}
+
+/* ── TABLE ── */
+table{width:100%;border-collapse:collapse}
+thead th{
+  text-align:left;
+  padding:11px 16px;
+  font-family:var(--font);
+  font-size:11.5px;
+  font-weight:600;
+  color:#3c4043;
+  text-transform:uppercase;
+  letter-spacing:.7px;
+  background:#f1f3f4;
+  border-bottom:2px solid #dadce0;
+  white-space:nowrap
+}
+tbody td{
+  padding:13px 16px;
+  border-bottom:1px solid var(--g200);
+  font-family:var(--font-text);
+  font-size:14px;
+  font-weight:400;
+  color:#111113;
+  vertical-align:middle;
+  line-height:1.45
+}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:#f0f4ff}
+tbody td strong{font-family:var(--font);font-weight:700;color:#111113;font-size:15px}
+.mono{
+  font-family:var(--font-text);
+  font-size:13.5px;
+  color:#202124;
+  font-weight:400;
+  letter-spacing:0
+}
+.pill{
+  display:inline-block;padding:3px 10px;border-radius:5px;
+  font-family:var(--font);font-size:12px;font-weight:500;
+  margin:1px 2px;letter-spacing:.1px;line-height:1.5
+}
+.pm{background:#fce8e6;color:#b31412;font-weight:600}
+.pv{background:#fef0c7;color:#5a3e00;font-weight:600}
+.pd{background:#fce8e6;color:#a50e0e;font-weight:600}
+.pc{background:#e6f4ea;color:#0d652d;font-weight:600}
+.no-data{
+  text-align:center;padding:40px;
+  color:#5f6368;font-family:var(--font);
+  font-size:15px;font-weight:400
+}
+
+/* ── SKIPPED ROWS PANEL ── */
+#skippedPanel button{font-family:var(--font)!important;font-size:13px!important}
+
+/* ── AGENT TABLE HIGHLIGHT COLUMNS ── */
+.th-highlight{background:#e8f0fe!important;color:#1557b0!important;font-weight:700!important}
+.td-highlight{background:#e8f0fe!important;font-weight:700!important;color:#1a56b0!important;font-size:14px!important}
+
+/* ── SPINNER ── */
+.spinner-wrap{display:none;text-align:center;padding:40px;color:var(--g600);font-family:var(--font);font-size:15px;font-weight:400}
+.spinner{display:inline-block;width:36px;height:36px;border:3px solid var(--g200);border-top-color:var(--blue);border-radius:50%;animation:spin 1s linear infinite;margin-bottom:12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── PDF PAGE BREAK ── */
+.pdf-page-break{display:none}
+
+/* ── PDF EXPORT BUTTON & DROPDOWN ── */
+.btn-pdf{
+  font-family:var(--font);font-size:13px;font-weight:500;
+  border:1.5px solid var(--blue);border-radius:6px;padding:6px 16px;
+  cursor:pointer;background:var(--blue-light);color:var(--blue-dark);
+  transition:background .15s;white-space:nowrap
+}
+.btn-pdf:hover{background:#d2e3fc}
+.pdf-dropdown-wrap{position:relative;display:inline-block}
+.pdf-menu{
+  display:none;position:absolute;right:0;top:calc(100% + 6px);
+  background:var(--surface);border:1px solid var(--g200);
+  border-radius:var(--radius);box-shadow:0 4px 16px rgba(60,64,67,.22);
+  min-width:190px;z-index:999;overflow:hidden
+}
+.pdf-menu.open{display:block}
+.pdf-menu-label{
+  font-family:var(--font);font-size:11px;font-weight:500;color:var(--g500);
+  text-transform:uppercase;letter-spacing:.7px;padding:10px 16px 4px
+}
+.pdf-menu-item{
+  display:block;width:100%;text-align:left;
+  font-family:var(--font);font-size:14px;font-weight:400;
+  color:var(--g800);background:none;border:none;
+  padding:10px 16px;cursor:pointer;transition:background .12s
+}
+.pdf-menu-item:hover{background:var(--g50)}
+
+/* ── PRINT / PDF STYLES ── */
+@media print{
+  body{background:#fff!important;padding:8mm 10mm!important;font-size:10px;font-family:'Google Sans','Product Sans',sans-serif!important}
+  *{font-family:'Google Sans','Product Sans',sans-serif!important}
+  .wrap{max-width:100%!important}
+  .card,.no-print,.period-banner,.app-header{display:none!important}
+  .pdf-page-break{display:block!important;page-break-before:always;break-before:page}
+  .stats-row{display:grid!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .stat{box-shadow:none!important;border:1px solid #e8eaed!important;break-inside:avoid;background:#fff!important;padding:8px 10px!important}
+  .stat .s-lbl{font-size:8px!important;letter-spacing:.4px!important}
+  .stat .s-val{font-size:20px!important;margin-top:3px!important}
+  .stat.blue .s-val{color:#1a73e8!important}
+  .stat.red .s-val{color:#d93025!important}
+  .stat.green .s-val{color:#1e8e3e!important}
+  .stat.amber .s-val{color:#b06000!important}
+  .analysis-card,.tbl-card{display:block!important;box-shadow:none!important;border:1px solid #e8eaed!important;break-inside:avoid;margin-bottom:10px;background:#fff!important}
+  .analysis-hd{background:#f8f9fa!important;padding:7px 12px!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .analysis-hd span{font-size:11px!important}
+  .analysis-body{max-height:none!important;overflow:visible!important;background:#fff!important;color:#202124!important;font-size:9px!important;line-height:1.65!important;padding:10px 12px!important}
+  .analysis-actions,.btn-pdf,.btn-sm,.pdf-dropdown-wrap{display:none!important}
+  .tbl-hd{background:#f8f9fa!important;padding:7px 12px!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .tbl-hd h3{font-size:11px!important;color:#202124!important}
+  .badge{font-size:8px!important;padding:1px 6px!important}
+  thead th{background:#f8f9fa!important;font-size:8px!important;padding:5px 7px!important;letter-spacing:.3px!important;color:#3c4043!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;border-bottom:1.5px solid #dadce0!important}
+  tbody td{font-size:9px!important;padding:5px 7px!important;line-height:1.35!important;color:#202124!important}
+  tbody td strong{font-size:10px!important}
+  .mono{font-size:8.5px!important;color:#3c4043!important}
+  .pill{font-size:7.5px!important;padding:1px 5px!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pm{background:#fce8e6!important;color:#c5221f!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pv{background:#fef7e0!important;color:#6b4c00!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pd{background:#fce8e6!important;color:#9c1a16!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pc{background:#e6f4ea!important;color:#137333!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .badge.red{background:#fce8e6!important;color:#c5221f!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .badge.green{background:#e6f4ea!important;color:#137333!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .badge.blue{background:#e8f0fe!important;color:#1557b0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pdf-header{display:block!important}
+  .pdf-header div[style*="font-size:18px"]{font-size:14px!important}
+  #analysisCardCB{display:block!important}
+  table{width:100%!important}
+  td,th{white-space:nowrap}
+  @page{margin:10mm 8mm;size:A4 landscape}
+}
+
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="app-header">
+    <div class="logo">
+      <svg viewBox="0 0 24 24"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.01L6.6 10.8z"/></svg>
+    </div>
+    <div>
+      <div class="app-title">Matrack Missed Call Tracker</div>
+      <div class="app-sub">Matrack Support Team Missed Call Follow-up Audit &amp; Report</div>
+    </div>
+  </div>
+
+  <!-- UPLOAD -->
+  <div class="card">
+    <div class="card-hd">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--g600)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <h2>Upload CSV File</h2>
+    </div>
+    <div class="card-bd">
+      <div class="upload-zone" id="uploadZone">
+        <input type="file" id="csvFile" accept=".csv">
+        <span class="uz-icon">📂</span>
+        <h3 id="uzTitle">Click to select your MightyCall CSV</h3>
+        <p id="uzSub">Or drag and drop · .csv files only</p>
+      </div>
+      <div class="parse-status" id="parseStatus"></div>
+      <div id="skippedPanel" style="display:none;margin-top:10px">
+        <button id="skippedToggle" onclick="document.getElementById('skippedDetail').style.display=document.getElementById('skippedDetail').style.display==='none'?'block':'none'" style="font-family:var(--font);font-size:12px;font-weight:700;background:var(--yellow-light);color:var(--yellow-text);border:1px solid #e6c87a;border-radius:6px;padding:6px 14px;cursor:pointer;width:100%;text-align:left">⚠ Skipped rows — click to view</button>
+        <div id="integrityCheck" style="display:none;margin-top:8px;padding:12px 14px;background:#fff8e1;border:1px solid #ffe082;border-radius:6px;font-family:var(--font-text);font-size:13px;color:#5a3e00;line-height:1.7"></div>
+        <div id="skippedDetail" style="display:none;margin-top:8px;overflow-x:auto;border:1px solid var(--g200);border-radius:var(--radius)">
+          <table style="width:100%;border-collapse:collapse;font-size:12px">
+            <thead><tr style="background:var(--g50)">
+              <th style="padding:8px 12px;text-align:left;font-family:var(--font);font-size:11px;font-weight:700;color:var(--g600);text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--g200)">CSV Row</th>
+              <th style="padding:8px 12px;text-align:left;font-family:var(--font);font-size:11px;font-weight:700;color:var(--g600);text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--g200)">Call Time</th>
+              <th style="padding:8px 12px;text-align:left;font-family:var(--font);font-size:11px;font-weight:700;color:var(--g600);text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--g200)">Number</th>
+              <th style="padding:8px 12px;text-align:left;font-family:var(--font);font-size:11px;font-weight:700;color:var(--g600);text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--g200)">Status</th>
+              <th style="padding:8px 12px;text-align:left;font-family:var(--font);font-size:11px;font-weight:700;color:var(--g600);text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--g200)">Details</th>
+              <th style="padding:8px 12px;text-align:left;font-family:var(--font);font-size:11px;font-weight:700;color:var(--g600);text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--g200)">Row Preview</th>
+            </tr></thead>
+            <tbody id="skippedBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FILTERS -->
+  <div class="card">
+    <div class="card-hd">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--g600)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <h2>Date &amp; Time Filter</h2>
+    </div>
+    <div class="card-bd">
+      <!-- Mode Toggle -->
+      <div style="display:flex;gap:0;margin-bottom:16px;border:1.5px solid var(--g300);border-radius:8px;overflow:hidden;width:fit-content">
+        <button id="modeSingle" onclick="setMode('single')" style="font-family:var(--font);font-size:13px;font-weight:500;padding:8px 20px;border:none;cursor:pointer;background:var(--blue);color:#fff;transition:background .15s">Single Day</button>
+        <button id="modeRange" onclick="setMode('range')" style="font-family:var(--font);font-size:13px;font-weight:500;padding:8px 20px;border:none;cursor:pointer;background:var(--surface);color:var(--g700);transition:background .15s">Date Range</button>
+      </div>
+
+      <!-- Single day row -->
+      <div id="filterSingle" class="filters-row">
+        <div>
+          <label class="f-label" for="reportDate">Date</label>
+          <input type="date" id="reportDate">
+        </div>
+        <div>
+          <label class="f-label" for="startTime">Start time</label>
+          <input type="time" id="startTime" value="00:00">
+        </div>
+        <div>
+          <label class="f-label" for="endTime">End time</label>
+          <input type="time" id="endTime" value="23:59">
+        </div>
+      </div>
+
+      <!-- Date range row -->
+      <div id="filterRange" class="filters-row" style="display:none">
+        <div>
+          <label class="f-label" for="dateFrom">From date</label>
+          <input type="date" id="dateFrom">
+        </div>
+        <div>
+          <label class="f-label" for="dateTo">To date</label>
+          <input type="date" id="dateTo">
+        </div>
+      </div>
+
+      <!-- Range info banner -->
+      <div id="rangeInfo" style="display:none;margin-top:10px;padding:10px 14px;background:var(--blue-light);border-left:3px solid var(--blue);border-radius:6px;font-family:var(--font-text);font-size:13px;color:var(--blue-dark)">
+        📅 In date range mode, missed calls from each day are checked against <strong>all subsequent days</strong> in the range for callbacks.
+      </div>
+
+      <button class="btn-primary" id="generateBtn" disabled>Generate Report</button>
+      <div class="error-msg" id="errorMsg"></div>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results">
+    <div id="loadingSpinner" style="display:none;text-align:center;padding:40px 0 20px">
+      <div style="display:inline-block;width:40px;height:40px;border:4px solid var(--g200);border-top-color:var(--blue);border-radius:50%;animation:spin 0.8s linear infinite;margin-bottom:12px"></div>
+      <div data-msg style="font-family:var(--font);font-size:15px;color:var(--g600)">Processing call data…</div>
+      <div style="font-family:var(--font-text);font-size:13px;color:var(--g500);margin-top:4px">This may take a moment for large date ranges</div>
+    </div>
+    <div class="spinner-wrap" id="spinner"><div class="spinner"></div><div style="font-family:var(--font);font-size:14px">Processing…</div></div>
+    <div class="period-banner" id="periodBanner"></div>
+
+    <!-- PDF-only header — sits at very top of print page -->
+    <div class="pdf-header" style="display:none;margin-bottom:18px;padding-bottom:14px;border-bottom:2px solid #dadce0">
+      <div style="display:flex;align-items:center;gap:12px">
+        <div style="width:36px;height:36px;border-radius:8px;background:#1a73e8;display:flex;align-items:center;justify-content:center;flex-shrink:0;-webkit-print-color-adjust:exact;print-color-adjust:exact">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.01L6.6 10.8z"/></svg>
+        </div>
+        <div>
+          <div style="font-family:var(--font);font-size:18px;font-weight:700;color:#202124">Matrack Missed Call Tracker — Report</div>
+          <div style="font-size:11px;color:#80868b;font-family:var(--font-text);margin-top:2px" id="pdfSubtitle"></div>
+        </div>
+        <div style="margin-left:auto;font-size:11px;color:#80868b;font-family:var(--font-mono)" id="pdfGenerated"></div>
+      </div>
+    </div>
+
+    <div class="stats-row" id="statsRow" style="display:none">
+      <div class="stat blue"><div class="s-lbl">Inbound Connected</div><div class="s-val" id="sConnected">0</div></div>
+      <div class="stat red"><div class="s-lbl">Needs Follow-up</div><div class="s-val" id="sFollowup">0</div></div>
+      <div class="stat green"><div class="s-lbl">Missed Call Follow-up Done ✓</div><div class="s-val" id="sCalledBack">0</div></div>
+      <div class="stat amber"><div class="s-lbl">Total Missed Contacts</div><div class="s-val" id="sTotalMissed">0</div></div>
+    </div>
+
+    <!-- Analysis card — page 1 portion (up to Called Back Missed Calls) -->
+    <div class="analysis-card" id="analysisCard">
+      <div class="analysis-hd">
+        <span>📋 Analysis Summary</span>
+        <div class="analysis-actions">
+          <button class="btn-pdf" id="btnPdf" onclick="exportPdf()">⬇ Export PDF</button>
+          <button class="btn-sm" id="btnDownload">⬇ Download .txt</button>
+          <button class="btn-sm" id="btnCopy">Copy</button>
+        </div>
+      </div>
+      <div class="analysis-body" id="analysisBody"></div>
+    </div>
+
+    <!-- PDF page 1: follow-up table -->
+    <div class="tbl-card" id="fuCard">
+      <div class="tbl-hd"><h3>Numbers Requiring Follow-up</h3><span class="badge red" id="fuBadge">0</span></div>
+      <div style="overflow-x:auto">
+        <table><thead><tr><th>Contact Number</th><th>Missed Calls</th><th>Last Missed Call &amp; Date</th><th>Call Types</th><th>Participants</th><th>Business Line</th></tr></thead>
+        <tbody id="fuBody"></tbody></table>
+      </div>
+    </div>
+
+    <!-- Agent Analysis Table -->
+    <div class="tbl-card" id="agentCard">
+      <div class="tbl-hd" style="flex-wrap:wrap;gap:10px">
+        <div style="display:flex;align-items:center;gap:10px;flex:1">
+          <h3>Agent Call Handling Analysis</h3>
+          <span class="badge blue" id="agentBadge">0 agents</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn-sm" id="btnAgentCopy" onclick="copyAgentTable()">📋 Copy Table</button>
+          <button class="btn-pdf" onclick="exportAgentPdf('landscape')">⬇ Export PDF</button>
+          <button class="btn-sm" onclick="exportAgentImage()">🖼 Export Image</button>
+        </div>
+      </div>
+      <!-- Hidden title row shown only in exports -->
+      <div id="agentExportHeader" style="display:none;padding:14px 20px 8px;font-family:var(--font);font-size:15px;font-weight:600;color:var(--g800);border-bottom:1px solid var(--g200)">
+        Agent Call Handling Analysis · <span id="agentExportDate"></span>
+      </div>
+      <div style="overflow-x:auto;padding-right:2px">
+        <table id="agentTable">
+          <thead>
+            <tr>
+              <th>Agent</th>
+              <th class="th-highlight" style="text-align:right">Total Calls</th>
+              <th style="text-align:right">Inbound</th>
+              <th style="text-align:right">Outbound</th>
+              <th style="text-align:right">Missed</th>
+              <th class="th-highlight" style="text-align:right">Total Talk Time</th>
+              <th style="text-align:right">Inbound Talk Time</th>
+              <th style="text-align:right">Outbound Talk Time</th>
+              <th class="th-highlight" style="text-align:right">Overall AHT</th>
+              <th style="text-align:right">Inbound AHT</th>
+              <th style="text-align:right">Outbound AHT</th>
+            </tr>
+          </thead>
+          <tbody id="agentBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PDF page break before Called Back section -->
+    <div class="pdf-page-break"></div>
+
+    <div class="tbl-card" id="cbCard">
+      <div class="tbl-hd"><h3>Missed Call Follow-up</h3><span class="badge green" id="cbBadge">0</span></div>
+      <div style="overflow-x:auto">
+        <table id="cbTable"><thead><tr><th>Contact Number</th><th>Missed Calls</th><th>Last Missed Call &amp; Date</th><th>Follow-up Time &amp; Date</th><th>Call Types</th><th>Follow-up Status</th><th>Agent</th></tr></thead>
+        <tbody id="cbBody"></tbody></table>
+      </div>
+    </div>
+
+    <!-- PDF page 2: called back analysis text — moved to last -->
+    <div class="analysis-card" id="analysisCardCB" style="display:none">
+      <div class="analysis-hd">
+        <span>📞 Called Back Missed Calls</span>
+      </div>
+      <div class="analysis-body" id="analysisBodyCB"></div>
+    </div>
+  </div>
+
+</div>
+<script>
+let csvData=[], csvTimezone='';
+
+const uploadZone=document.getElementById('uploadZone');
+const csvFileEl=document.getElementById('csvFile');
+const parseStatusEl=document.getElementById('parseStatus');
+const reportDateEl=document.getElementById('reportDate');
+const startTimeEl=document.getElementById('startTime');
+const endTimeEl=document.getElementById('endTime');
+const dateFromEl=document.getElementById('dateFrom');
+const dateToEl=document.getElementById('dateTo');
+const generateBtn=document.getElementById('generateBtn');
+const errorMsg=document.getElementById('errorMsg');
+let currentMode='single';
+
+(function(){
+  const n=new Date();
+  const today=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+  reportDateEl.value=today;
+  dateFromEl.value=today;
+  dateToEl.value=today;
+})();
+
+function setMode(mode){
+  currentMode=mode;
+  const isSingle=mode==='single';
+  document.getElementById('filterSingle').style.display=isSingle?'':'none';
+  document.getElementById('filterRange').style.display=isSingle?'none':'';
+  document.getElementById('rangeInfo').style.display=isSingle?'none':'block';
+  document.getElementById('modeSingle').style.background=isSingle?'var(--blue)':'var(--surface)';
+  document.getElementById('modeSingle').style.color=isSingle?'#fff':'var(--g700)';
+  document.getElementById('modeRange').style.background=isSingle?'var(--surface)':'var(--blue)';
+  document.getElementById('modeRange').style.color=isSingle?'var(--g700)':'#fff';
+}
+
+uploadZone.addEventListener('dragover',e=>{e.preventDefault();uploadZone.classList.add('drag')});
+uploadZone.addEventListener('dragleave',()=>uploadZone.classList.remove('drag'));
+uploadZone.addEventListener('drop',e=>{e.preventDefault();uploadZone.classList.remove('drag');const f=e.dataTransfer.files[0];if(f&&f.name.endsWith('.csv'))readFile(f)});
+csvFileEl.addEventListener('change',e=>{if(e.target.files[0])readFile(e.target.files[0])});
+
+function readFile(f){
+  // Use PapaParse for fast streaming CSV parsing (handles 25MB+ files without blocking)
+  Papa.parse(f,{
+    complete:function(results){
+      parseCSV(results.data, f.name);
+    },
+    error:function(err){ showErr('Error reading file: '+err.message); },
+    skipEmptyLines:false,
+    header:false,
+    worker:false,
+    encoding:'UTF-8'
+  });
+}
+
+function parseCSV(rows,fname){
+  try{
+    // rows is already parsed array-of-arrays from PapaParse
+    let hi=-1;
+    for(let i=0;i<rows.length;i++){
+      const j=rows[i].join(',');
+      if(j.includes('CallStartTime')&&j.includes('Direction')&&j.includes('Result')){hi=i;break}
+    }
+    if(hi===-1)throw new Error('Could not find call data header row');
+    csvTimezone='';
+    for(let i=0;i<hi;i++){
+      if(rows[i][0]?.trim()==='Time zone'&&rows[i][1])csvTimezone=rows[i][1].trim();
+    }
+    // Strip trailing empty headers
+    const rawH=rows[hi].map(h=>h.trim());
+    let lastR=rawH.length-1;
+    while(lastR>0&&rawH[lastR]==='')lastR--;
+    const headers=rawH.slice(0,lastR+1);
+    const expected=headers.length;
+    // Build name→index lookup
+    const hIdx={};headers.forEach((h,i)=>{if(h)hIdx[h]=i;});
+    const col=(name,fallback)=>hIdx[name]??fallback;
+    const CIDX={note:col('Note',11),number:col('ContactNumber',5),start:col('CallStartTime',0),dir:col('Direction',2),result:col('Result',3)};
+
+    csvData=[];let skipped=0,repaired=0;
+    const skippedRows=[],repairedRows=[];
+
+    for(let i=hi+1;i<rows.length;i++){
+      const raw=rows[i];
+      if(!raw.length||(raw.length===1&&raw[0]===''))continue;
+      let row=raw.slice();
+
+      if(row.length>expected){
+        const extra=row.length-expected;
+        const nIdx=CIDX.note;
+        const merged=[...row.slice(0,nIdx+1)];
+        for(let x=1;x<=extra;x++)merged[nIdx]+=','+row[nIdx+x];
+        merged.push(...row.slice(nIdx+extra+1));
+        if(merged.length===expected){
+          row=merged;repaired++;
+          repairedRows.push({csvLine:hi+1+i,rawStart:raw[0]||'',rawNumber:raw[CIDX.number]||'(unknown)',colsFound:raw.length,colsExpected:expected,reason:`Auto-repaired — ${extra} extra col${extra>1?'s':''} merged into Note`,preview:raw.slice(0,6).join(' | ')});
+        } else {
+          // Fallback: just trim to expected
+          row=raw.slice(0,expected);repaired++;
+          repairedRows.push({csvLine:hi+1+i,rawStart:raw[0]||'',rawNumber:raw[CIDX.number]||'(unknown)',colsFound:raw.length,colsExpected:expected,reason:`Auto-trimmed — ${extra} trailing col${extra>1?'s':''} removed`,preview:raw.slice(0,6).join(' | ')});
+        }
+      } else if(row.length<expected){
+        row=[...row,...Array(expected-row.length).fill('')];
+      }
+
+      const o={};headers.forEach((h,idx)=>{if(h)o[h]=row[idx]||'';});
+      // Normalize ContactNumber
+      if(o.ContactNumber){const d=(o.ContactNumber).replace(/\D/g,'');o.ContactNumber=d?'+'+d:'';}
+      // Cache parsed date
+      o._dtObj=parseDT(o.CallStartTime)||null;
+      o._uid=`${hi+1+i}`;// unique row ID by line number
+      // Skip rows missing critical fields
+      if(!o.CallStartTime||!o.Direction||!o.Result){
+        skipped++;
+        skippedRows.push({csvLine:hi+1+i,rawStart:row[0]||'',rawNumber:o.ContactNumber||'(unknown)',colsFound:row.length,colsExpected:expected,reason:'Missing required fields',preview:row.slice(0,6).join(' | ')});
+        continue;
+      }
+      csvData.push(o);
+    }
+
+    // Auto-detect date range from _dtObj
+    const dsOf=dt=>`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+    let detectedFrom='',detectedTo='';
+    const uniqueDaySet=new Set();
+    csvData.forEach(c=>{
+      if(!c._dtObj)return;
+      const ds=dsOf(c._dtObj);
+      uniqueDaySet.add(ds);
+      if(!detectedFrom||ds<detectedFrom)detectedFrom=ds;
+      if(!detectedTo||ds>detectedTo)detectedTo=ds;
+    });
+    const uniqueDays=uniqueDaySet.size;
+    if(detectedFrom){reportDateEl.value=detectedTo;dateFromEl.value=detectedFrom;dateToEl.value=detectedTo;}
+
+    uploadZone.classList.add('ok');
+    document.getElementById('uzTitle').textContent=`✓ ${fname}`;
+    document.getElementById('uzSub').textContent=`${csvData.length} call rows loaded`;
+    parseStatusEl.style.display='block';
+    const fmtShort=ds=>ds?new Date(ds+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
+    const rangeLabel=detectedFrom&&detectedTo&&detectedFrom!==detectedTo?` · Data: ${fmtShort(detectedFrom)} – ${fmtShort(detectedTo)} (${uniqueDays} day${uniqueDays!==1?'s':''})`:(detectedTo?` · Date: ${fmtShort(detectedTo)}`:'');
+    const unparseable=csvData.filter(c=>!c._dtObj).length;
+    parseStatusEl.textContent=`Parsed ${csvData.length} row${csvData.length===1?'':'s'}`+(repaired?` · ${repaired} auto-repaired`:'')+(skipped?` · ${skipped} skipped`:'')+(unparseable?` · ${unparseable} unparseable dates`:'')+rangeLabel+(csvTimezone?` · Timezone: ${csvTimezone}`:'');
+
+    // Integrity panel
+    const panel=document.getElementById('skippedPanel');
+    const integrityDiv=document.getElementById('integrityCheck');
+    const hasIssues=skipped>0||repaired>0;
+    if(hasIssues&&panel){
+      const allIssueRows=[...repairedRows.map(r=>({...r,status:'repaired'})),...skippedRows.map(r=>({...r,status:'skipped'}))].sort((a,b)=>a.csvLine-b.csvLine);
+      document.getElementById('skippedBody').innerHTML=allIssueRows.map(r=>{
+        const isR=r.status==='repaired';
+        return`<tr style="background:${isR?'#f0faf3':'#fff8f8'}">
+          <td class="mono" style="white-space:nowrap">~Row ${r.csvLine}</td>
+          <td class="mono" style="white-space:nowrap">${r.rawStart}</td>
+          <td class="mono" style="white-space:nowrap">${r.rawNumber}</td>
+          <td><span style="display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;background:${isR?'#e6f4ea':'#fce8e6'};color:${isR?'#1e8e3e':'#d93025'}">${isR?'🔧 Auto-repaired':'⚠ Skipped'}</span></td>
+          <td style="font-size:12px;color:${isR?'#1e6e3e':'var(--red)'}">${r.reason}</td>
+          <td class="mono" style="font-size:11px;color:var(--g500);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.preview}</td>
+        </tr>`;
+      }).join('');
+      let ih='<strong>📋 CSV Integrity Check</strong><br>';
+      ih+=`✅ <strong>${csvData.length}</strong> call rows loaded successfully<br>`;
+      if(unparseable)ih+=`⚠️ <strong>${unparseable}</strong> rows have unrecognised date format<br>`;
+      if(repaired>0)ih+=`🔧 <strong>${repaired}</strong> row${repaired>1?'s':''} auto-repaired (data preserved)<br>`;
+      if(skipped>0){ih+=`⚠️ <strong>${skipped}</strong> row${skipped>1?'s':''} could not be loaded`;const sn=[...new Set(skippedRows.map(r=>r.rawNumber).filter(n=>n&&n!=='(unknown)'))];if(sn.length)ih+=` — numbers: <strong>${sn.join(', ')}</strong>`;ih+='<br>';}
+      if(!skipped&&!unparseable)ih+=`✅ No data loss — all rows loaded or auto-repaired`;
+      integrityDiv.innerHTML=ih;integrityDiv.style.display='block';
+      panel.style.display='block';
+      document.getElementById('skippedToggle').textContent=repaired>0&&skipped>0?`⚠ ${repaired} auto-repaired · ${skipped} skipped — click to view`:repaired>0?`🔧 ${repaired} row${repaired>1?'s':''} auto-repaired — click to view`:`⚠ ${skipped} skipped row${skipped>1?'s':''} — click to view`;
+    } else if(panel){panel.style.display='none';if(integrityDiv)integrityDiv.style.display='none';}
+    // Pre-sort csvData ascending by _dtObj so byNum groups need no per-group sort
+    csvData.sort((a,b)=>(a._dtObj||0)-(b._dtObj||0));
+    generateBtn.disabled=false;
+  }catch(err){showErr('Error parsing CSV: '+err.message)}
+}
+
+generateBtn.addEventListener('click',()=>{
+  if(!csvData.length){showErr('Please upload a CSV file first');return}
+  if(currentMode==='single'&&!reportDateEl.value){showErr('Please select a date');return}
+  if(currentMode==='range'&&(!dateFromEl.value||!dateToEl.value)){showErr('Please select both From and To dates');return}
+  if(currentMode==='range'&&dateFromEl.value>dateToEl.value){showErr('From date must be before or equal to To date');return}
+  hideErr();
+  runBuildReport();
+});
+
+function runBuildReport(){
+  const spinner=document.getElementById('loadingSpinner');
+  if(spinner)spinner.style.display='block';
+  generateBtn.disabled=true;
+
+  // Step 1: build setup data synchronously (fast)
+  let setup;
+  try{ setup=buildReportSetup(); }
+  catch(err){ showErr('Error: '+err.message); if(spinner)spinner.style.display='none'; generateBtn.disabled=false; return; }
+
+
+
+  // Step 2: process numbers in async chunks so browser never freezes
+  const numKeys=Object.keys(setup.byNum);
+  const CHUNK=300; // process 300 numbers per tick
+  let idx=0;
+
+  function processChunk(){
+    const end=Math.min(idx+CHUNK, numKeys.length);
+    for(;idx<end;idx++){
+      try{
+        const num=numKeys[idx];
+        const calls=setup.byNum[num];
+        processNumber(num, calls, setup);
+      }catch(e){/* skip bad number, continue */}
+    }
+    if(spinner){
+      const pct=Math.round(idx/numKeys.length*100);
+      const msg=spinner.querySelector('[data-msg]');
+      if(msg)msg.textContent=`Processing call data… ${pct}%`;
+    }
+    if(idx<numKeys.length){
+      setTimeout(processChunk,0); // yield to browser between chunks
+    } else {
+      // All done — finalize and render
+      try{
+        const r=buildReportFinalize(setup);
+        renderReport(r);
+      }catch(err){showErr('Error rendering: '+err.message);}
+      finally{
+        if(spinner)spinner.style.display='none';
+        generateBtn.disabled=false;
+      }
+    }
+  }
+  setTimeout(processChunk,0);
+}
+
+function parseDT(s){
+  if(!s)return null;
+  try{
+    const str=s.trim();
+    if(!str)return null;
+    const parts=str.split(' ');
+    if(parts.length<2)return null;
+    const datePart=parts[0];
+    const timePart=parts[1];
+    const ampm=parts.length>=3?parts[parts.length-1].toUpperCase():'';
+    const isAP=/^[AP]M$/i.test(ampm);
+
+    // Support both '/' (MM/DD/YYYY) and '-' (MM-DD-YYYY) separators
+    const sep=datePart.includes('/')?'/':'-';
+    const dp=datePart.split(sep);
+    if(dp.length!==3)return null;
+
+    // Detect if date is YYYY-MM-DD (ISO) or MM/DD/YYYY or MM-DD-YYYY
+    let mo,dd,yy;
+    if(dp[0].length===4){
+      // ISO: YYYY-MM-DD
+      yy=parseInt(dp[0]);mo=parseInt(dp[1])-1;dd=parseInt(dp[2]);
+    } else {
+      // MM/DD/YYYY or MM-DD-YYYY
+      mo=parseInt(dp[0])-1;dd=parseInt(dp[1]);yy=parseInt(dp[2]);
+    }
+
+    const tp=timePart.split(':');
+    let hh=parseInt(tp[0]),mn=parseInt(tp[1])||0,ss=tp[2]?parseInt(tp[2]):0;
+
+    // Apply AM/PM if present
+    if(isAP){
+      if(ampm==='PM'&&hh!==12)hh+=12;
+      if(ampm==='AM'&&hh===12)hh=0;
+    }
+    // 24-hour format: if no AM/PM and hh is valid 0-23, use as-is
+    if(isNaN(yy)||isNaN(mo)||isNaN(dd)||isNaN(hh)||isNaN(mn))return null;
+    return new Date(yy,mo,dd,hh,mn,ss);
+  }catch{return null}
+}
+
+function fmtDT(s){const d=parseDT(s);if(!d)return 'N/A';return d.toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true})}
+function fmt12(t){const[hh,mm]=t.split(':');const h=parseInt(hh);return`${h%12||12}:${mm} ${h>=12?'PM':'AM'}`}
+function plural(n,s){return`${n} ${s}${n===1?'':'s'}`}
+
+function buildReport(){
+  // Compatibility wrapper — calls setup+process+finalize synchronously
+  // Used only when called directly (not via runBuildReport chunking)
+  const setup=buildReportSetup();
+  Object.keys(setup.byNum).forEach(num=>processNumber(num,setup.byNum[num],setup));
+  return buildReportFinalize(setup);
+}
+
+function buildReportSetup(){
+  const isRange=currentMode==='range';
+  const sel=reportDateEl.value;
+  const t0=startTimeEl.value||'00:00';
+  const t1=endTimeEl.value||'23:59';
+  const dateFrom=isRange?dateFromEl.value:sel;
+  const dateTo=isRange?dateToEl.value:sel;
+
+  const dateStr=dt=>`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+  const inRange=ds=>ds>=dateFrom&&ds<=dateTo;
+
+  const parseSec=s=>{
+    if(!s||!s.trim())return 0;
+    const t=s.trim();
+    if(t.includes(':')){const p=t.split(':');return parseInt(p[0])*3600+parseInt(p[1])*60+(parseInt(p[2])||0);}
+    return parseInt(t)||0;
+  };
+
+  // ALL calls within date range
+  const allRange=csvData.filter(c=>c._dtObj&&inRange(dateStr(c._dtObj)));
+
+  // FILTERED: time window for single day; all for range
+  const filtered=isRange?allRange:allRange.filter(c=>{
+    const hh=String(c._dtObj.getHours()).padStart(2,'0'),mi=String(c._dtObj.getMinutes()).padStart(2,'0');
+    return`${hh}:${mi}`>=t0&&`${hh}:${mi}`<=t1;
+  });
+
+  // O(1) lookup set using _uid
+  const filteredSet=new Set(filtered.map(c=>c._uid));
+  const isInFiltered=c=>filteredSet.has(c._uid);
+  const isUnattended=c=>c.Direction==='Incoming'&&['Missed','VoiceMail','Dropped'].includes(c.Result);
+  const isOutreach=c=>c.Direction==='Outgoing'||(c.Direction==='Incoming'&&c.Result==='Connected');
+
+  // Inbound connected count
+  let conn=0;
+  filtered.forEach(c=>{if(c.Direction==='Incoming'&&c.Result==='Connected')conn++;});
+
+  // Group ALL range calls by ContactNumber (O(n) single pass)
+  // csvData already sorted ASC, so allRange is also ASC — no per-group sort needed
+  const byNum={};
+  allRange.forEach(c=>{
+    if(!c.ContactNumber)return;
+    if(!byNum[c.ContactNumber])byNum[c.ContactNumber]=[];
+    byNum[c.ContactNumber].push(c);
+  });
+
+  // Agent analysis (O(n) single pass over filtered)
+  const agentMap={};
+  filtered.forEach(c=>{
+    const agents=[];
+    if(c.Owner&&c.Owner.trim())agents.push(c.Owner.trim());
+    if(!agents.length&&c.Participants){
+      c.Participants.split(';').forEach(p=>{const name=p.replace(/\(.*?\)/g,'').trim();if(name)agents.push(name);});
+    }
+    const seen=new Set();
+    agents.forEach(agent=>{
+      if(seen.has(agent))return;seen.add(agent);
+      if(!agentMap[agent])agentMap[agent]={total:0,inbound:0,outbound:0,missed:0,totalSec:0,inboundSec:0,outboundSec:0};
+      const a=agentMap[agent];
+      const sec=parseSec(c.TotalSeconds);
+      const isIn=c.Direction==='Incoming',isOut=c.Direction==='Outgoing';
+      const isUnatt=['Missed','VoiceMail','Dropped'].includes(c.Result);
+      a.total++;if(isIn)a.inbound++;if(isOut)a.outbound++;if(isIn&&isUnatt)a.missed++;
+      a.totalSec+=sec;if(isIn)a.inboundSec+=sec;if(isOut)a.outboundSec+=sec;
+    });
+  });
+
+  return{
+    isRange,sel,t0,t1,dateFrom,dateTo,dateStr,
+    allRange,filtered,filteredSet,isInFiltered,
+    isUnattended,isOutreach,parseSec,
+    conn,byNum,agentMap,
+    missedByNum:{},cbNums:{},needFU:{}
+  };
+}
+
+function processNumber(num,calls,setup){
+  const{isInFiltered,isUnattended,isOutreach,missedByNum,cbNums,needFU,isRange,dateStr}=setup;
+
+  // Check if this number has any unattended inbound in filtered set
+  const hasMissed=calls.some(c=>isUnattended(c)&&isInFiltered(c));
+  if(!hasMissed)return;
+
+  // Build missedByNum entry
+  if(!missedByNum[num])missedByNum[num]={count:0,lastCallTime:'',firstCallTime:'',calls:[],participants:'',businessLabel:''};
+  const mb=missedByNum[num];
+  calls.forEach(c=>{
+    if(!isUnattended(c)||!isInFiltered(c))return;
+    mb.count++;
+    if(!mb.firstCallTime)mb.firstCallTime=c.CallStartTime;
+    if(!mb.lastCallDT||c._dtObj>mb.lastCallDT){mb.lastCallTime=c.CallStartTime;mb.lastCallDT=c._dtObj;}
+    if(c.Participants&&!mb.participants)mb.participants=c.Participants;
+    if(c.BusinessNumberLabel&&!mb.businessLabel)mb.businessLabel=c.BusinessNumberLabel;
+    mb.calls.push({time:c.CallStartTime,result:c.Result,date:dateStr(c._dtObj)});
+  });
+
+  // Rolling pending state — walk calls in chronological order (already sorted)
+  let pendingDT=null;
+  let lastCbTime=null,lastCbType=null,lastCbAgent='',lastCbResult='';
+  let missedOnDate='',callbackOnDate='';
+
+  for(const c of calls){
+    if(isUnattended(c)&&isInFiltered(c)){
+      pendingDT=c._dtObj;
+      missedOnDate=dateStr(c._dtObj);
+      continue;
+    }
+    if(pendingDT&&isOutreach(c)&&c._dtObj>pendingDT){
+      const obConn=c.Direction==='Outgoing'&&c.Result==='Connected';
+      const ibConn=c.Direction==='Incoming'&&c.Result==='Connected';
+      lastCbTime=c.CallStartTime;
+      lastCbResult=c.Result;
+      callbackOnDate=dateStr(c._dtObj);
+      if(obConn)lastCbType='Outbound connected';
+      else if(ibConn)lastCbType='Incoming connected';
+      else lastCbType=`Outbound attempted (${c.Result})`;
+      lastCbAgent=c.Owner||'';
+      pendingDT=null;
+    }
+  }
+
+  if(!pendingDT&&lastCbTime){
+    const isCrossDay=isRange&&missedOnDate&&callbackOnDate&&missedOnDate!==callbackOnDate;
+    let daysDiff=0,daysDiffLabel='';
+    if(isCrossDay){
+      const ms1=new Date(missedOnDate+'T00:00:00').getTime();
+      const ms2=new Date(callbackOnDate+'T00:00:00').getTime();
+      daysDiff=Math.round((ms2-ms1)/(1000*60*60*24));
+      if(daysDiff===1)daysDiffLabel='Called back next day';
+      else if(daysDiff>1)daysDiffLabel=`Called back ${daysDiff} days later`;
+    }
+    cbNums[num]={...mb,callbackTime:lastCbTime,callbackType:lastCbType,callbackAgent:lastCbAgent,callbackResult:lastCbResult,missedOnDate,callbackOnDate,isCrossDay,daysDiff,daysDiffLabel};
+  } else {
+    needFU[num]=mb;
+  }
+}
+
+function buildReportFinalize(setup){
+  const{agentMap,conn,cbNums,needFU,missedByNum,isRange,sel,dateFrom,dateTo,t0,t1}=setup;
+
+  const agentStats=Object.entries(agentMap)
+    .sort((a,b)=>b[1].total-a[1].total)
+    .map(([name,s])=>({
+      name,total:s.total,inbound:s.inbound,outbound:s.outbound,missed:s.missed,
+      totalSec:s.totalSec,inboundSec:s.inboundSec,outboundSec:s.outboundSec,
+      ahtTotal:s.total>0?Math.round(s.totalSec/s.total):0,
+      ahtInbound:s.inbound>0?Math.round(s.inboundSec/s.inbound):0,
+      ahtOutbound:s.outbound>0?Math.round(s.outboundSec/s.outbound):0
+    }));
+
+  return{
+    date:sel,dateFrom,dateTo,isRange,
+    startTime:t0,endTime:t1,
+    connectedCount:conn,
+    totalMissedContacts:Object.keys(missedByNum).length,
+    calledBackCount:Object.keys(cbNums).length,
+    needFollowUpCount:Object.keys(needFU).length,
+    needFollowUpNumbers:needFU,
+    calledBackNumbers:cbNums,
+    agentStats
+  };
+}
+
+
+function pillsFromCalls(calls){
+  const cts={};
+  (calls||[]).forEach(c=>cts[c.result]=(cts[c.result]||0)+1);
+  return Object.entries(cts).map(([type,cnt])=>{
+    const cls=type==='Missed'?'pm':type==='VoiceMail'?'pv':type==='Dropped'?'pd':'pc';
+    return`<span class="pill ${cls}">${cnt} ${type}</span>`;
+  }).join(' ');
+}
+
+function fmtSec(sec){
+  if(!sec)return'0s';
+  const h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60),s=sec%60;
+  if(h)return`${h}h ${m}m ${s}s`;
+  if(m)return`${m}m ${s}s`;
+  return`${s}s`;
+}
+
+function renderReport(r){
+  const fmtDateStr=ds=>new Date(ds+'T00:00:00').toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+  const fmtDate=r.isRange?`${fmtDateStr(r.dateFrom)} – ${fmtDateStr(r.dateTo)}`:fmtDateStr(r.date);
+  const pb=document.getElementById('periodBanner');
+  const uniqueDaysInReport=r.isRange?Math.round((new Date(r.dateTo+'T00:00:00')-new Date(r.dateFrom+'T00:00:00'))/(1000*60*60*24))+1:1;
+  pb.textContent=r.isRange?`📅 Checked: ${fmtDate}  (${uniqueDaysInReport} day${uniqueDaysInReport!==1?'s':''})`+(csvTimezone?`  ·  ${csvTimezone}`:''):`${fmtDate}  ·  ${fmt12(r.startTime)} – ${fmt12(r.endTime)}`+(csvTimezone?`  ·  ${csvTimezone}`:'');
+  pb.style.display='block';
+
+  document.getElementById('sConnected').textContent=r.connectedCount;
+  document.getElementById('sFollowup').textContent=r.needFollowUpCount;
+  document.getElementById('sCalledBack').textContent=r.calledBackCount;
+  document.getElementById('sTotalMissed').textContent=r.totalMissedContacts;
+  document.getElementById('statsRow').style.display='grid';
+
+  const fuKeys=Object.keys(r.needFollowUpNumbers).sort((a,b)=>(parseDT(r.needFollowUpNumbers[b].lastCallTime)||0)-(parseDT(r.needFollowUpNumbers[a].lastCallTime)||0));
+  const cbKeys=Object.keys(r.calledBackNumbers).sort((a,b)=>(parseDT(r.calledBackNumbers[b].callbackTime)||0)-(parseDT(r.calledBackNumbers[a].callbackTime)||0));
+
+  const fmtCBList=fuKeys.length===0?'No missed calls requiring follow up':fuKeys.map(n=>`${n} -`).join('\n');
+  const fmtContactDetails=fuKeys.length===0?'No missed calls requiring follow up':fuKeys.map(n=>{const d=r.needFollowUpNumbers[n];const cts={};d.calls.forEach(c=>cts[c.result]=(cts[c.result]||0)+1);return`${n}: ${plural(d.count,'call')} (${Object.entries(cts).map(([t,c])=>`${c} ${t}`).join(' + ')}) - Last: ${fmtDT(d.lastCallTime)}`}).join('\n');
+  const fmtCBDetails=cbKeys.length===0?'No called back numbers':cbKeys.map(n=>{const d=r.calledBackNumbers[n];const cts={};d.calls.forEach(c=>cts[c.result]=(cts[c.result]||0)+1);return`${n}: ${plural(d.count,'call')} (${Object.entries(cts).map(([t,c])=>`${c} ${t}`).join(' + ')}) - Called back at: ${fmtDT(d.callbackTime)} (${d.callbackType})`}).join('\n');
+
+  const analysisText=`Call Analysis Report
+${r.isRange?'Date Range: '+fmtDate:'Date: '+fmtDate+'\nTime: '+fmt12(r.startTime)+' - '+fmt12(r.endTime)}${csvTimezone?' '+csvTimezone:''}
+
+Summary Statistics:
+Inbound Connected: ${r.connectedCount}
+Inbound Missed: ${plural(r.totalMissedContacts,'contact')} with missed calls (Follow-up done: ${r.calledBackCount}, No follow-up yet: ${r.needFollowUpCount})
+
+Please call back these missed calls:
+${fmtCBList}
+
+Contact Numbers Needing Follow Up:
+${fmtContactDetails}
+
+Called Back Missed Calls:
+${fmtCBDetails}
+
+Final Count: ${plural(r.connectedCount,'inbound connected call')}, ${plural(r.needFollowUpCount,'contact')} needing follow-up`;
+
+  document.getElementById('analysisBody').textContent=analysisText;
+  document.getElementById('analysisCard').style.display='block';
+
+  // Split analysis text for PDF: page 1 = everything up to "Called Back Missed Calls:"
+  // page 2 = "Called Back Missed Calls:" section
+  const splitMarker = 'Called Back Missed Calls:';
+  const splitIdx = analysisText.indexOf(splitMarker);
+  const page1Text = splitIdx !== -1 ? analysisText.substring(0, splitIdx).trimEnd() : analysisText;
+  const page2Text = splitIdx !== -1 ? analysisText.substring(splitIdx) : '';
+
+  if(splitIdx !== -1){
+    document.getElementById('analysisBody').textContent = page1Text;
+    document.getElementById('analysisBodyCB').textContent = page2Text;
+    document.getElementById('analysisCardCB').style.display = 'block';
+  }
+
+  // Copy only copies what is visible in the Analysis Summary box (page 1)
+  const copyBtn=document.getElementById('btnCopy');
+  copyBtn.onclick=()=>{navigator.clipboard.writeText(page1Text).then(()=>{copyBtn.textContent='✓ Copied!';copyBtn.classList.add('ok');setTimeout(()=>{copyBtn.textContent='Copy';copyBtn.classList.remove('ok')},2000)})};
+  // Download still gets the full text
+  document.getElementById('btnDownload').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([analysisText],{type:'text/plain'}));a.download=`call-report_${r.isRange?r.dateFrom+'_to_'+r.dateTo:r.date}.txt`;a.click()};
+
+  // PDF export — store meta for use by exportPdf()
+  window._pdfMeta={fmtDate,startTime:r.startTime,endTime:r.endTime,isRange:r.isRange};
+
+  document.getElementById('fuBadge').textContent=r.needFollowUpCount;
+  document.getElementById('fuBody').innerHTML=fuKeys.length===0?'<tr><td colspan="6" class="no-data">No missed calls requiring follow up 🎉</td></tr>':fuKeys.map(n=>{
+    const d=r.needFollowUpNumbers[n];
+    const rawP=d.participants||'';
+    const cleanP=rawP?[...new Set(rawP.split(';').map(p=>p.replace(/\(.*?\)/g,'').trim()).filter(Boolean))].join(', '):'—';
+    const biz=d.businessLabel||'—';
+    // Show full date+time in red for last missed call
+    const lastMissedDT=parseDT(d.lastCallTime);
+    const lastMissedFull=lastMissedDT?lastMissedDT.toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true}):'—';
+    return`<tr>
+      <td class="mono">${n}</td>
+      <td><strong>${d.count}</strong></td>
+      <td style="font-size:13px;font-weight:500;color:#d93025">${lastMissedFull}</td>
+      <td>${pillsFromCalls(d.calls)}</td>
+      <td style="font-size:12px;color:var(--g700)">${cleanP}</td>
+      <td style="font-size:12px;color:var(--g700)">${biz}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('fuCard').style.display='block';
+
+  // Agent Analysis Table
+  const agentStats=r.agentStats||[];
+  document.getElementById('agentBadge').textContent=`${agentStats.length} agent${agentStats.length!==1?'s':''}`;
+  document.getElementById('agentExportDate').textContent=fmtDate;
+  document.getElementById('agentBody').innerHTML=agentStats.length===0
+    ?'<tr><td colspan="11" class="no-data">No agent data available</td></tr>'
+    :agentStats.map(a=>`<tr>
+      <td style="font-family:var(--font);font-weight:500;color:var(--g800)">${a.name}</td>
+      <td class="td-highlight" style="text-align:right">${a.total}</td>
+      <td style="text-align:right;color:var(--blue)">${a.inbound}</td>
+      <td style="text-align:right;color:var(--green)">${a.outbound}</td>
+      <td style="text-align:right;color:var(--red)">${a.missed}</td>
+      <td class="td-highlight" style="text-align:right">${fmtSec(a.totalSec)}</td>
+      <td style="text-align:right;color:var(--g600)">${fmtSec(a.inboundSec)}</td>
+      <td style="text-align:right;color:var(--g600)">${fmtSec(a.outboundSec)}</td>
+      <td class="td-highlight" style="text-align:right">${fmtSec(a.ahtTotal)}</td>
+      <td style="text-align:right;color:var(--g600)">${fmtSec(a.ahtInbound)}</td>
+      <td style="text-align:right;color:var(--g600)">${fmtSec(a.ahtOutbound)}</td>
+    </tr>`).join('');
+  document.getElementById('agentCard').style.display='block';
+
+  document.getElementById('cbBadge').textContent=r.calledBackCount;
+  document.getElementById('cbBody').innerHTML=cbKeys.length===0?'<tr><td colspan="7" class="no-data">No called-back numbers</td></tr>':cbKeys.map(n=>{
+    const d=r.calledBackNumbers[n];
+    const agent=d.callbackAgent||'—';
+    const isConn=d.callbackType&&d.callbackType.includes('connected');
+    const typePill=isConn?`<span class="pill pc">${d.callbackType}</span>`:`<span class="pill" style="background:#fff3e0;color:#e65100;font-weight:600">${d.callbackType||'—'}</span>`;
+    const daysTag=d.daysDiffLabel?`<br><span style="font-size:11px;font-weight:600;color:#1a73e8;margin-top:2px;display:inline-block">📅 ${d.daysDiffLabel}</span>`:'';
+    const missedDT=parseDT(d.lastCallTime);
+    const missedFull=missedDT?missedDT.toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true}):'—';
+    const cbDT=parseDT(d.callbackTime);
+    const cbFull=cbDT?cbDT.toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true}):'—';
+    const missedCell=`<td style="font-family:var(--font-text)"><span style="font-size:13px;font-weight:500;color:#d93025">${missedFull}</span></td>`;
+    const cbCell=`<td style="font-family:var(--font-text)"><span style="font-size:13px;font-weight:500;color:#1e8e3e">${cbFull}</span></td>`;
+    return`<tr>
+      <td class="mono">${n}</td>
+      <td><strong>${d.count}</strong></td>
+      ${missedCell}
+      ${cbCell}
+      <td>${pillsFromCalls(d.calls)}</td>
+      <td>${typePill}${daysTag}</td>
+      <td style="font-size:13px;color:var(--g700)">${agent}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('cbCard').style.display='block';
+  // date columns merged into time cells — no separate toggle needed
+
+  document.getElementById('results').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// ── AGENT TABLE COPY (rich HTML → pastes into Word, Excel, Gmail, PPT) ──────
+function copyAgentTable(){
+  const tbl=document.getElementById('agentTable');
+  const dateStr=document.getElementById('agentExportDate').textContent||'';
+  const title=`Agent Call Handling Analysis${dateStr?' · '+dateStr:''}`;
+
+  const headers=Array.from(tbl.querySelectorAll('thead th')).map(th=>th.textContent.trim());
+  const rows=Array.from(tbl.querySelectorAll('tbody tr'));
+
+  // Highlight columns: index 1 (Total Calls), 5 (Total Talk Time), 8 (Overall AHT)
+  const highlightCols=new Set([1,5,8]);
+
+  const thBase='padding:8px 12px;font-size:12px;font-weight:600;border:1px solid #dadce0;white-space:nowrap;';
+  const thHL='padding:8px 12px;font-size:12px;font-weight:700;border:1px solid #b3ccf5;white-space:nowrap;background:#e8f0fe;color:#1557b0;';
+  const tdBase='padding:8px 12px;font-size:13px;border:1px solid #e8eaed;';
+  const tdHL='padding:8px 12px;font-size:13px;font-weight:700;border:1px solid #c5d8f7;background:#f0f4ff;color:#1557b0;';
+
+  let html=`<table style="border-collapse:collapse;font-family:Arial,sans-serif;width:100%">`;
+  html+=`<caption style="text-align:left;font-size:14px;font-weight:700;color:#202124;padding:0 0 10px;caption-side:top">${title}</caption>`;
+  html+=`<thead><tr>`;
+  headers.forEach((h,i)=>{
+    const hl=highlightCols.has(i);
+    const align=i===0?'left':'right';
+    html+=`<th style="${hl?thHL:thBase}text-align:${align};${hl?'':'background:#f8f9fa;color:#3c4043;'}">${h}</th>`;
+  });
+  html+=`</tr></thead><tbody>`;
+
+  rows.forEach((row,ri)=>{
+    const bg=ri%2===0?'#ffffff':'#f8f9fa';
+    html+=`<tr>`;
+    Array.from(row.querySelectorAll('td')).forEach((td,i)=>{
+      const val=td.innerText||td.textContent||'';
+      const hl=highlightCols.has(i);
+      const align=i===0?'left':'right';
+      const color=hl?'':'';
+      html+=`<td style="${hl?tdHL:tdBase}text-align:${align};${hl?'':'background:'+bg+';color:#202124;'}${i===0?'font-weight:500;':''}">${val}</td>`;
+    });
+    html+=`</tr>`;
+  });
+  html+=`</tbody></table>`;
+
+  // Plain text fallback
+  const colWidths=headers.map(h=>Math.max(h.length,12));
+  rows.forEach(row=>{Array.from(row.querySelectorAll('td')).forEach((td,i)=>{colWidths[i]=Math.max(colWidths[i],(td.innerText||'').length)})});
+  const pad=(s,w)=>String(s).padEnd(w);
+  let plain=title+'\n'+'-'.repeat(colWidths.reduce((a,b)=>a+b+3,0))+'\n';
+  plain+=headers.map((h,i)=>pad(h,colWidths[i])).join(' | ')+'\n';
+  plain+=colWidths.map(w=>'-'.repeat(w)).join('-+-')+'\n';
+  rows.forEach(row=>{plain+=Array.from(row.querySelectorAll('td')).map((td,i)=>pad(td.innerText||'',colWidths[i])).join(' | ')+'\n'});
+
+  try{
+    const item=new ClipboardItem({
+      'text/html':new Blob([html],{type:'text/html'}),
+      'text/plain':new Blob([plain],{type:'text/plain'})
+    });
+    navigator.clipboard.write([item]).then(()=>{
+      const btn=document.getElementById('btnAgentCopy');
+      btn.textContent='✓ Copied!';btn.classList.add('ok');
+      setTimeout(()=>{btn.textContent='📋 Copy Table';btn.classList.remove('ok')},2500);
+    });
+  }catch(e){
+    navigator.clipboard.writeText(plain).then(()=>{
+      const btn=document.getElementById('btnAgentCopy');
+      btn.textContent='✓ Copied (plain text)';
+      setTimeout(()=>{btn.textContent='📋 Copy Table'},2500);
+    });
+  }
+}
+
+// No dropdown click handlers needed
+
+// ── AGENT TABLE EXPORT PDF (hidden iframe — no popup) ───────────────────────
+function exportAgentPdf(orientation){
+  const dateStr=document.getElementById('agentExportDate').textContent||'';
+  const tbl=document.getElementById('agentTable');
+  const thEls=Array.from(tbl.querySelectorAll('thead th'));
+  const rows=Array.from(tbl.querySelectorAll('tbody tr'));
+
+  let theadHtml='<thead><tr>';
+  thEls.forEach(th=>{
+    const align=th.style.textAlign||'left';
+    theadHtml+=`<th style="text-align:${align}">${th.textContent.trim()}</th>`;
+  });
+  theadHtml+='</tr></thead>';
+
+  let tbodyHtml='<tbody>';
+  rows.forEach(row=>{
+    tbodyHtml+='<tr>';
+    Array.from(row.querySelectorAll('td')).forEach(td=>{
+      const align=td.style.textAlign||'left';
+      const color=td.style.color||'';
+      const fw=td.style.fontWeight||'';
+      tbodyHtml+=`<td style="text-align:${align};${color?'color:'+color+';':''}${fw?'font-weight:'+fw+';':''}">${td.textContent.trim()}</td>`;
+    });
+    tbodyHtml+='</tr>';
+  });
+  tbodyHtml+='</tbody>';
+
+  const genTime=new Date().toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true});
+  const css=`
+    @import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap');
+    *{box-sizing:border-box;margin:0;padding:0;font-family:'Google Sans','Product Sans',Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body{padding:12mm 10mm;background:#fff;font-size:11px}
+    .hdr{display:flex;align-items:center;gap:12px;padding-bottom:12px;border-bottom:2px solid #dadce0;margin-bottom:14px}
+    .hdr-logo{width:34px;height:34px;border-radius:8px;background:#1a73e8;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+    .hdr-logo svg{width:18px;height:18px;fill:#fff}
+    .hdr-title{font-size:16px;font-weight:700;color:#202124;line-height:1.2}
+    .hdr-sub{font-size:10px;color:#5f6368;margin-top:3px}
+    .hdr-right{margin-left:auto;font-size:9px;color:#80868b;text-align:right;white-space:nowrap}
+    .tbl-label{font-size:13px;font-weight:600;color:#202124;margin-bottom:10px;padding:8px 14px;background:#f8f9fa;border-radius:6px;border:1px solid #e8eaed;display:flex;justify-content:space-between;align-items:center}
+    .tbl-label span{font-size:11px;font-weight:400;color:#5f6368}
+    table{width:100%;border-collapse:collapse}
+    thead th{background:#f8f9fa;font-weight:600;font-size:9px;color:#3c4043;text-transform:uppercase;letter-spacing:.6px;padding:8px 11px;border-top:2px solid #dadce0;border-bottom:2px solid #dadce0;border-left:1px solid #e8eaed;border-right:1px solid #e8eaed;white-space:nowrap}
+    thead th:first-child{text-align:left!important}
+    thead th:nth-child(2),thead th:nth-child(6),thead th:nth-child(9){background:#e8f0fe!important;color:#1557b0!important;font-weight:700!important}
+    tbody td{padding:9px 11px;border-bottom:1px solid #e8eaed;color:#202124;font-size:10.5px;line-height:1.4}
+    tbody td:first-child{font-weight:500;color:#202124;text-align:left!important}
+    tbody td:nth-child(2),tbody td:nth-child(6),tbody td:nth-child(9){background:#f0f4ff!important;color:#1557b0!important;font-weight:700!important}
+    tbody tr:nth-child(even) td{background:#f8f9fa}
+    tbody tr:nth-child(even) td:nth-child(2),tbody tr:nth-child(even) td:nth-child(6),tbody tr:nth-child(even) td:nth-child(9){background:#e8effd!important}
+    tbody tr:last-child td{border-bottom:2px solid #dadce0}
+    @page{size:A4 landscape;margin:10mm 8mm}
+  `;
+
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><style>${css}</style></head><body>
+  <div class="hdr">
+    <div class="hdr-logo"><svg viewBox="0 0 24 24"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.01L6.6 10.8z"/></svg></div>
+    <div><div class="hdr-title">Matrack Missed Call Tracker</div><div class="hdr-sub">Matrack Support Team Missed Call Follow-up Audit &amp; Report</div></div>
+    <div class="hdr-right">Generated:<br>${genTime}</div>
+  </div>
+  <div class="tbl-label">Agent Call Handling Analysis <span>${dateStr}</span></div>
+  <table><thead>${theadHtml}</thead>${tbodyHtml}</table>
+  </body></html>`;
+
+  let iframe=document.getElementById('agentPdfFrame');
+  if(iframe)iframe.remove();
+  iframe=document.createElement('iframe');
+  iframe.id='agentPdfFrame';
+  iframe.style.cssText='position:fixed;left:-9999px;top:-9999px;width:1400px;height:900px;border:none;opacity:0';
+  document.body.appendChild(iframe);
+  iframe.contentDocument.open();
+  iframe.contentDocument.write(html);
+  iframe.contentDocument.close();
+  iframe.onload=()=>setTimeout(()=>{iframe.contentWindow.focus();iframe.contentWindow.print();},700);
+}
+
+// ── AGENT TABLE EXPORT IMAGE (html2canvas — no popup, exact appearance) ──────
+async function exportAgentImage(){
+  const dateStr=document.getElementById('agentExportDate').textContent||'';
+
+  if(typeof html2canvas==='undefined'){
+    await new Promise((res,rej)=>{
+      const s=document.createElement('script');
+      s.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+      s.onload=res;s.onerror=rej;
+      document.head.appendChild(s);
+    }).catch(()=>null);
+  }
+  if(typeof html2canvas==='undefined'){alert('Could not load image library. Check your internet connection.');return;}
+
+  const hdr=document.getElementById('agentExportHeader');
+  const tblHd=document.getElementById('agentCard').querySelector('.tbl-hd');
+
+  // Hide the tbl-hd (title + badge + buttons) entirely during image capture
+  tblHd.style.display='none';
+  // Show the export date header instead
+  hdr.style.display='block';
+  // Add right padding so last column isn't cut off
+  const tblWrap=document.getElementById('agentCard').querySelector('div[style*="overflow-x"]');
+  if(tblWrap)tblWrap.style.paddingRight='20px';
+
+  const card=document.getElementById('agentCard');
+  const tbl=document.getElementById('agentTable');
+  try{
+    // Measure the exact table width to avoid trailing blank space
+    const tblWidth=tbl.offsetWidth+40;
+    const canvas=await html2canvas(card,{
+      backgroundColor:'#ffffff',
+      scale:2.5,
+      useCORS:true,
+      logging:false,
+      scrollX:-window.scrollX,
+      scrollY:-window.scrollY,
+      width:tblWidth,
+      height:card.offsetHeight
+    });
+    const link=document.createElement('a');
+    link.download=`agent-analysis_${(dateStr||'report').replace(/[\s,]/g,'-')}.png`;
+    link.href=canvas.toDataURL('image/png');
+    link.click();
+  }catch(err){
+    alert('Image export failed: '+err.message);
+  }finally{
+    hdr.style.display='none';
+    tblHd.style.display='';
+    if(tblWrap)tblWrap.style.paddingRight='2px';
+  }
+}
+
+// dropdown toggles removed
+
+function exportPdf(){
+  const meta=window._pdfMeta||{};
+  const subtitle=document.getElementById('pdfSubtitle');
+  const generated=document.getElementById('pdfGenerated');
+  if(subtitle)subtitle.textContent=meta.isRange?('📅 Date Range: '+(meta.fmtDate||'')+(csvTimezone?'  ·  '+csvTimezone:'')):(meta.fmtDate||'')+'  ·  '+fmt12(meta.startTime||'00:00')+' – '+fmt12(meta.endTime||'23:59')+(csvTimezone?'  ·  '+csvTimezone:'');
+  if(generated)generated.textContent=`Generated: ${new Date().toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true})}`;
+  setTimeout(()=>window.print(), 80);
+}
+
+function showErr(msg){errorMsg.textContent=msg;errorMsg.style.display='block';setTimeout(()=>errorMsg.style.display='none',5000)}
+function hideErr(){errorMsg.style.display='none'}
+</script>
+</body>
+</html>
